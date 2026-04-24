@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Safe &amp; Save Power Monitor — 8086 Kit</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#0a0a0f;
+    --surface:#13131a;
+    --surface2:#1c1c26;
+    --border:#2a2a38;
+    --text:#f0f0ff;
+    --muted:#6b6b8a;
+    --active:#00e5a0;
+    --active-dim:#003d2b;
+    --idle:#ff4d6d;
+    --idle-dim:#3d0015;
+    --warning:#ffb830;
+    --warning-dim:#3d2900;
+    --accent:#7c6cff;
+  }
+  body{
+    font-family:'Space Grotesk',sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    min-height:100vh;
+    padding:0;
+    overflow-x:hidden;
+  }
+
+  body::before{
+    content:'';
+    position:fixed;
+    inset:0;
+    background-image:
+      linear-gradient(rgba(124,108,255,0.03) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(124,108,255,0.03) 1px,transparent 1px);
+    background-size:40px 40px;
+    pointer-events:none;
+    z-index:0;
+  }
+
+  .wrap{position:relative;z-index:1;max-width:480px;margin:0 auto;padding:20px 16px 40px}
+
+  .header{text-align:center;padding:28px 0 24px}
+  .logo{display:inline-flex;align-items:center;gap:10px;margin-bottom:16px}
+  .logo-dot{
+    width:10px;height:10px;border-radius:50%;
+    background:var(--active);
+    box-shadow:0 0 12px var(--active);
+    animation:pulse 2s infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+  .logo-text{font-size:22px;font-weight:700;letter-spacing:-0.5px;color:var(--text)}
+  .logo-text span{color:var(--accent)}
+  .header-sub{font-size:13px;color:var(--muted);font-family:'JetBrains Mono',monospace;letter-spacing:1px;text-transform:uppercase}
+
+  .live-badge{
+    display:inline-flex;align-items:center;gap:6px;
+    background:rgba(0,229,160,0.08);
+    border:1px solid rgba(0,229,160,0.2);
+    border-radius:20px;padding:4px 12px;
+    font-size:11px;font-family:'JetBrains Mono',monospace;
+    color:var(--active);letter-spacing:1px;
+    margin-top:10px;
+  }
+  .live-dot{width:6px;height:6px;border-radius:50%;background:var(--active);animation:pulse 1.5s infinite}
+
+  .stats-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:20px}
+  .stat-card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:12px;padding:14px 12px;
+    text-align:center;
+  }
+  .stat-val{font-size:22px;font-weight:700;font-family:'JetBrains Mono',monospace}
+  .stat-label{font-size:11px;color:var(--muted);margin-top:3px;letter-spacing:.5px}
+  .stat-card.s-active .stat-val{color:var(--active)}
+  .stat-card.s-idle .stat-val{color:var(--idle)}
+  .stat-card.s-total .stat-val{color:var(--accent)}
+
+  .section-title{
+    font-size:11px;font-family:'JetBrains Mono',monospace;
+    color:var(--muted);letter-spacing:2px;text-transform:uppercase;
+    margin-bottom:12px;padding-left:2px;
+  }
+
+  .kit-card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:16px;
+    margin-bottom:10px;
+    transition:border-color .3s,background .3s;
+    position:relative;
+    overflow:hidden;
+  }
+  .kit-card::before{
+    content:'';position:absolute;left:0;top:0;bottom:0;
+    width:3px;border-radius:3px 0 0 3px;
+    transition:background .3s;
+  }
+  .kit-card.active{border-color:rgba(0,229,160,0.25);background:rgba(0,229,160,0.04)}
+  .kit-card.active::before{background:var(--active)}
+  .kit-card.idle{border-color:rgba(255,77,109,0.25);background:rgba(255,77,109,0.04)}
+  .kit-card.idle::before{background:var(--idle)}
+  .kit-card.idle{animation:idleShake .3s ease}
+  @keyframes idleShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+
+  .kit-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .kit-id{font-size:15px;font-weight:600;font-family:'JetBrains Mono',monospace}
+  .kit-name{font-size:12px;color:var(--muted);margin-top:1px}
+
+  .status-pill{
+    display:flex;align-items:center;gap:6px;
+    padding:5px 12px;border-radius:20px;
+    font-size:12px;font-weight:600;
+    font-family:'JetBrains Mono',monospace;
+    letter-spacing:.5px;
+    transition:all .3s;
+  }
+  .status-pill.active{background:var(--active-dim);color:var(--active);border:1px solid rgba(0,229,160,0.3)}
+  .status-pill.idle{background:var(--idle-dim);color:var(--idle);border:1px solid rgba(255,77,109,0.3)}
+  .status-pill.warning{background:var(--warning-dim);color:var(--warning);border:1px solid rgba(255,184,48,0.3)}
+  .status-pill.not-active{background:rgba(50,50,70,0.4);color:#4a4a6a;border:1px solid rgba(50,50,70,0.5)}
+  .kit-card.not-active{border-color:rgba(42,42,56,0.6);background:rgba(19,19,26,0.5);opacity:0.55}
+  .kit-card.not-active::before{background:#2a2a38}
+  .pill-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+  .pill-dot.blink{animation:pulse 1s infinite}
+
+  .kit-bottom{display:flex;align-items:center;justify-content:space-between}
+  .idle-timer{
+    font-size:20px;font-weight:700;
+    font-family:'JetBrains Mono',monospace;
+    color:var(--idle);
+  }
+  .idle-timer.hidden{display:none}
+  .active-since{font-size:12px;color:var(--muted)}
+
+  .efficiency-wrap{margin-top:10px}
+  .eff-row{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:5px}
+  .eff-bar-bg{background:var(--surface2);border-radius:4px;height:4px;overflow:hidden}
+  .eff-bar{height:100%;border-radius:4px;transition:width 1s ease,background .3s}
+
+  .alert-banner{
+    background:rgba(255,77,109,0.08);
+    border:1px solid rgba(255,77,109,0.25);
+    border-radius:12px;padding:12px 16px;
+    margin-bottom:16px;
+    display:none;
+    align-items:center;gap:10px;
+  }
+  .alert-banner.show{display:flex}
+  .alert-icon{font-size:18px;flex-shrink:0}
+  .alert-text{font-size:13px;color:var(--idle);font-weight:500}
+  .alert-count{
+    margin-left:auto;
+    background:var(--idle);color:#fff;
+    font-size:11px;font-weight:700;
+    padding:3px 8px;border-radius:10px;
+    font-family:'JetBrains Mono',monospace;
+  }
+
+  .chart-wrap{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:14px;padding:16px;margin-top:16px;
+  }
+  .chart-title{font-size:13px;font-weight:600;margin-bottom:14px;color:var(--text)}
+  .bar-chart{display:flex;align-items:flex-end;gap:8px;height:80px}
+  .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px}
+  .bar{
+    width:100%;border-radius:4px 4px 0 0;
+    transition:height .8s ease,background .3s;
+    min-height:4px;
+  }
+  .bar-label{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+
+  .footer{
+    text-align:center;margin-top:28px;
+    font-size:11px;color:var(--muted);
+    font-family:'JetBrains Mono',monospace;
+    letter-spacing:.5px;
+  }
+  .footer a{color:var(--accent);text-decoration:none}
+
+  .attention{
+    display:none;
+    background:rgba(255,184,48,0.08);
+    border:1px solid rgba(255,184,48,0.2);
+    border-radius:10px;padding:8px 14px;
+    font-size:12px;color:var(--warning);
+    font-family:'JetBrains Mono',monospace;
+    margin-top:8px;text-align:center;
+  }
+  .attention.show{display:block}
+
+  .sys-info{
+    display:flex;align-items:center;justify-content:space-between;
+    background:var(--surface2);border-radius:10px;
+    padding:10px 14px;margin-top:20px;
+  }
+  .sys-info-item{text-align:center}
+  .sys-info-val{font-size:13px;font-weight:600;font-family:'JetBrains Mono',monospace;color:var(--accent)}
+  .sys-info-label{font-size:10px;color:var(--muted);margin-top:2px;letter-spacing:.5px}
+
+  .divider{height:1px;background:var(--border);margin:20px 0}
+
+  .fade-in{opacity:0;transform:translateY(12px);animation:fadeUp .5s forwards}
+  @keyframes fadeUp{to{opacity:1;transform:translateY(0)}}
+  .fade-in:nth-child(1){animation-delay:.1s}
+  .fade-in:nth-child(2){animation-delay:.2s}
+  .fade-in:nth-child(3){animation-delay:.3s}
+  .fade-in:nth-child(4){animation-delay:.4s}
+  .fade-in:nth-child(5){animation-delay:.5s}
+  .fade-in:nth-child(6){animation-delay:.6s}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header fade-in">
+    <div class="logo">
+      <div class="logo-dot"></div>
+      <div class="logo-text" style="font-size:17px;">Safe &amp; Save <span>Power Monitor</span> for 8086 Kit</div>
+    </div>
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      LIVE MONITORING
+    </div>
+  </div>
+
+  <div class="alert-banner fade-in" id="alertBanner">
+    <div class="alert-icon">⚠</div>
+    <div class="alert-text">Systems require attention</div>
+    <div class="alert-count" id="alertCount">0</div>
+  </div>
+
+  <div class="stats-row fade-in">
+    <div class="stat-card s-active">
+      <div class="stat-val" id="activeCount">0</div>
+      <div class="stat-label">ACTIVE</div>
+    </div>
+    <div class="stat-card s-idle">
+      <div class="stat-val" id="idleCount">0</div>
+      <div class="stat-label">IDLE</div>
+    </div>
+    <div class="stat-card s-total">
+      <div class="stat-val" id="totalCount">6</div>
+      <div class="stat-label">TOTAL</div>
+    </div>
+  </div>
+
+  <div class="section-title fade-in">System Status</div>
+  <div id="kitContainer"></div>
+
+  <div class="chart-wrap fade-in">
+    <div class="chart-title">Efficiency Overview</div>
+    <div class="bar-chart" id="barChart"></div>
+  </div>
+
+  <div class="sys-info fade-in">
+    <div class="sys-info-item">
+      <div class="sys-info-val" id="uptimeVal">00:00</div>
+      <div class="sys-info-label">SESSION</div>
+    </div>
+    <div class="sys-info-item">
+      <div class="sys-info-val" id="avgEff">—</div>
+      <div class="sys-info-label">AVG EFF.</div>
+    </div>
+    <div class="sys-info-item">
+      <div class="sys-info-val" id="updateTime">—</div>
+      <div class="sys-info-label">UPDATED</div>
+    </div>
+  </div>
+
+  <div class="footer fade-in" style="margin-top:20px">
+    Safe &amp; Save Power Monitor &nbsp;|&nbsp; 8086 + Arduino
+    <div style="margin-top:8px;font-size:10px;color:#3a3a52;letter-spacing:1px">CTRL+Z TO PAUSE &nbsp;|&nbsp; CTRL+Z TO RESUME</div>
+  </div>
+</div>
+
+<div id="pauseOverlay" style="
+  display:none;
+  position:fixed;inset:0;z-index:999;
+  background:rgba(10,10,15,0.92);
+  backdrop-filter:blur(6px);
+  flex-direction:column;
+  align-items:center;justify-content:center;
+  text-align:center;
+">
+  <div style="
+    background:#13131a;
+    border:1px solid #2a2a38;
+    border-radius:20px;
+    padding:36px 40px;
+    max-width:320px;width:90%;
+  ">
+    <div style="
+      width:56px;height:56px;border-radius:50%;
+      background:rgba(124,108,255,0.12);
+      border:1px solid rgba(124,108,255,0.3);
+      display:flex;align-items:center;justify-content:center;
+      margin:0 auto 20px;
+      font-size:22px;
+    ">⏸</div>
+    <div style="font-size:18px;font-weight:700;color:#f0f0ff;margin-bottom:8px;letter-spacing:-0.3px">Demo Paused</div>
+    <div style="font-size:13px;color:#6b6b8a;line-height:1.6;margin-bottom:24px">
+      Live updates &amp; timers are frozen.<br>Explain freely to judges.
+    </div>
+    <div style="
+      background:rgba(124,108,255,0.08);
+      border:1px solid rgba(124,108,255,0.2);
+      border-radius:10px;padding:10px 16px;
+      font-size:11px;font-family:'JetBrains Mono',monospace;
+      color:#7c6cff;letter-spacing:1px;
+    ">PRESS CTRL+Z TO RESUME</div>
+  </div>
+</div>
+
+<script>
+const FIREBASE_URL = "https://lab-moniter-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+const KITS = [
+  {id:"KIT_01", name:"Workstation 01"},
+  {id:"KIT_02", name:"Workstation 02"},
+  {id:"KIT_03", name:"Workstation 03"},
+  {id:"KIT_04", name:"Workstation 04"},
+  {id:"KIT_05", name:"Workstation 05"},
+  {id:"KIT_06", name:"Workstation 06"},
+];
+
+const state = {};
+const idleStart = {};
+const activeTime = {};
+const totalTime = {};
+let sessionStart = Date.now();
+
+/* FIX: Only KIT_01 starts as ACTIVE; others are NOT_ACTIVE */
+KITS.forEach(k => {
+  state[k.id] = k.id === "KIT_01" ? "ACTIVE" : "NOT_ACTIVE";
+  idleStart[k.id] = null;
+  activeTime[k.id] = 0;
+  totalTime[k.id] = 0;
+});
+
+function buildCards(){
+  const c = document.getElementById("kitContainer");
+  c.innerHTML = "";
+  KITS.forEach((kit,i)=>{
+    const isMain = kit.id === "KIT_01";
+    if(isMain){
+      c.innerHTML += `
+      <div class="kit-card active fade-in" id="card_${kit.id}" style="animation-delay:${0.1+i*0.07}s">
+        <div class="kit-top">
+          <div>
+            <div class="kit-id">${kit.id}</div>
+            <div class="kit-name">${kit.name}</div>
+          </div>
+          <div class="status-pill active" id="pill_${kit.id}">
+            <div class="pill-dot"></div>
+            <span id="pillText_${kit.id}">ACTIVE</span>
+          </div>
+        </div>
+        <div class="kit-bottom">
+          <div class="active-since" id="since_${kit.id}">System running</div>
+          <div class="idle-timer hidden" id="timer_${kit.id}">00:00</div>
+        </div>
+        <div class="efficiency-wrap">
+          <div class="eff-row">
+            <span>Efficiency</span>
+            <span id="effVal_${kit.id}">100%</span>
+          </div>
+          <div class="eff-bar-bg">
+            <div class="eff-bar" id="effBar_${kit.id}" style="width:100%;background:var(--active)"></div>
+          </div>
+        </div>
+        <div class="attention" id="attn_${kit.id}">⚠ Idle &gt; 5 min — attention required</div>
+      </div>`;
+    } else {
+      c.innerHTML += `
+      <div class="kit-card not-active fade-in" style="animation-delay:${0.1+i*0.07}s">
+        <div class="kit-top">
+          <div>
+            <div class="kit-id" style="color:#3a3a58">${kit.id}</div>
+            <div class="kit-name">${kit.name}</div>
+          </div>
+          <div class="status-pill not-active">
+            <div class="pill-dot"></div>
+            <span>NOT ACTIVE</span>
+          </div>
+        </div>
+        <div class="kit-bottom">
+          <div class="active-since">Not connected</div>
+        </div>
+        <div class="efficiency-wrap">
+          <div class="eff-row">
+            <span>Efficiency</span>
+            <span style="color:#3a3a58">—</span>
+          </div>
+          <div class="eff-bar-bg">
+            <div class="eff-bar" style="width:0%;background:var(--border)"></div>
+          </div>
+        </div>
+      </div>`;
+    }
+  });
+}
+
+function updateKit(kitId, status){
+  const prev = state[kitId];
+  state[kitId] = status;
+  const card = document.getElementById("card_"+kitId);
+  const pill = document.getElementById("pill_"+kitId);
+  const pillText = document.getElementById("pillText_"+kitId);
+  const timerEl = document.getElementById("timer_"+kitId);
+  const sinceEl = document.getElementById("since_"+kitId);
+  if(!card) return;
+
+  if(status === "ACTIVE"){
+    if(prev === "IDLE" && idleStart[kitId]){
+      const idleSecs = Math.floor((Date.now()-idleStart[kitId])/1000);
+      totalTime[kitId] = (totalTime[kitId]||0) + idleSecs;
+      idleStart[kitId] = null;
+    }
+    card.className = "kit-card active";
+    pill.className = "status-pill active";
+    pillText.textContent = "ACTIVE";
+    timerEl.classList.add("hidden");
+    sinceEl.textContent = "System active";
+    document.getElementById("attn_"+kitId).classList.remove("show");
+  } else {
+    if(prev === "ACTIVE") idleStart[kitId] = Date.now();
+    card.className = "kit-card idle";
+    pill.className = "status-pill idle";
+    pillText.textContent = "IDLE";
+    timerEl.classList.remove("hidden");
+    sinceEl.textContent = "Idle detected";
+  }
+}
+
+function getEfficiency(kitId){
+  const sessionSecs = Math.max(1, Math.floor((Date.now()-sessionStart)/1000));
+  let idleSecs = totalTime[kitId]||0;
+  if(state[kitId]==="IDLE" && idleStart[kitId]){
+    idleSecs += Math.floor((Date.now()-idleStart[kitId])/1000);
+  }
+  return Math.max(0, Math.min(100, Math.round(100-(idleSecs/sessionSecs*100))));
+}
+
+function tick(){
+  if(isPaused) return;
+  let activeC=0, idleC=0, idleAlert=0;
+
+  KITS.forEach(kit=>{
+    /* FIX: Skip NOT_ACTIVE kits — don't count them as active */
+    if(state[kit.id] === "NOT_ACTIVE") return;
+
+    const eff = getEfficiency(kit.id);
+    const effBar = document.getElementById("effBar_"+kit.id);
+    const effVal = document.getElementById("effVal_"+kit.id);
+    if(effBar) effBar.style.width = eff+"%";
+    if(effBar) effBar.style.background = eff>60?"var(--active)":eff>30?"var(--warning)":"var(--idle)";
+    if(effVal) effVal.textContent = eff+"%";
+
+    if(state[kit.id]==="IDLE"){
+      idleC++;
+      if(idleStart[kit.id]){
+        const secs = Math.floor((Date.now()-idleStart[kit.id])/1000);
+        const m = String(Math.floor(secs/60)).padStart(2,"0");
+        const s = String(secs%60).padStart(2,"0");
+        const timerEl = document.getElementById("timer_"+kit.id);
+        if(timerEl) timerEl.textContent = m+":"+s;
+        const attn = document.getElementById("attn_"+kit.id);
+        if(secs > 300){
+          idleAlert++;
+          if(attn) attn.classList.add("show");
+          const pill = document.getElementById("pill_"+kit.id);
+          if(pill) pill.className = "status-pill warning";
+          document.getElementById("pillText_"+kit.id).textContent = "ALERT";
+        }
+      }
+    } else if(state[kit.id]==="ACTIVE"){
+      /* FIX: Only count truly ACTIVE kits */
+      activeC++;
+    }
+  });
+
+  document.getElementById("activeCount").textContent = activeC;
+  document.getElementById("idleCount").textContent = idleC;
+
+  const banner = document.getElementById("alertBanner");
+  if(idleC > 0){
+    banner.classList.add("show");
+    document.getElementById("alertCount").textContent = idleC;
+  } else {
+    banner.classList.remove("show");
+  }
+
+  /* Avg efficiency — only over connected kits */
+  const connectedKits = KITS.filter(k => state[k.id] !== "NOT_ACTIVE");
+  const avgE = connectedKits.length > 0
+    ? Math.round(connectedKits.reduce((a,k)=>a+getEfficiency(k.id),0)/connectedKits.length)
+    : 0;
+  document.getElementById("avgEff").textContent = avgE+"%";
+
+  const up = Math.floor((Date.now()-sessionStart)/1000);
+  document.getElementById("uptimeVal").textContent =
+    String(Math.floor(up/60)).padStart(2,"0")+":"+String(up%60).padStart(2,"0");
+
+  const now = new Date();
+  document.getElementById("updateTime").textContent =
+    now.getHours().toString().padStart(2,"0")+":"+now.getMinutes().toString().padStart(2,"0")+":"+now.getSeconds().toString().padStart(2,"0");
+
+  updateBarChart();
+}
+
+function updateBarChart(){
+  const bc = document.getElementById("barChart");
+  if(!bc) return;
+  bc.innerHTML = "";
+  KITS.forEach(kit=>{
+    /* FIX: Show 0% bar for NOT_ACTIVE kits in chart */
+    const isConnected = state[kit.id] !== "NOT_ACTIVE";
+    const eff = isConnected ? getEfficiency(kit.id) : 0;
+    const color = !isConnected ? "var(--border)" : eff>60?"var(--active)":eff>30?"var(--warning)":"var(--idle)";
+    bc.innerHTML += `
+      <div class="bar-col">
+        <div class="bar" style="height:${Math.max(eff*0.8,4)}%;background:${color};opacity:${isConnected?0.85:0.3}"></div>
+        <div class="bar-label">${kit.id.replace("KIT_","K")}</div>
+      </div>`;
+  });
+}
+
+let isPaused = false;
+
+document.addEventListener('keydown', function(e){
+  if(e.ctrlKey && e.key === 'z'){
+    e.preventDefault();
+    isPaused = !isPaused;
+    const overlay = document.getElementById('pauseOverlay');
+    overlay.style.display = isPaused ? 'flex' : 'none';
+  }
+});
+
+async function fetchFromFirebase(){
+  if(isPaused) return;
+  try{
+    const res = await fetch(FIREBASE_URL+"/kits.json");
+    if(!res.ok) return;
+    const data = await res.json();
+    if(!data) return;
+    Object.keys(data).forEach(kitId=>{
+      if(data[kitId] && data[kitId].status){
+        updateKit(kitId, data[kitId].status);
+      }
+    });
+  } catch(e){
+    console.log("Firebase fetch error",e);
+  }
+}
+
+buildCards();
+fetchFromFirebase();
+setInterval(fetchFromFirebase, 1000);
+setInterval(tick, 1000);
+tick();
+</script>
+</body>
+</html>
